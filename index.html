@@ -68,22 +68,39 @@ summary{cursor:pointer;color:var(--muted);padding:6px 0}
 .go:disabled{opacity:.5;cursor:not-allowed}
 .go small{display:block;font-weight:400;font-size:13px;opacity:.9}
 .msg{font-size:14px;margin-top:10px;min-height:1.4em}
+.locrow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
+.ghost{height:46px;padding:0 14px;border:1.5px solid var(--green);border-radius:8px;background:transparent;color:var(--green-d);font-weight:700;cursor:pointer;white-space:nowrap}
+.ghost.solid{background:var(--green);color:#fff}
+.newbox{margin-top:10px;padding:12px;border:1px dashed var(--green);border-radius:10px;background:color-mix(in srgb,var(--green) 6%,transparent)}
+.newbox[hidden]{display:none}
+.newbox label{display:block;font-size:13px;font-weight:600;color:var(--muted);margin-bottom:6px}
 </style>
 <main class="wrap">
   <section class="card" aria-label="Dados da placa">
     <div class="f">
       <label for="loc">Localidade</label>
-      <div class="combo">
-        <input id="loc" class="in" autocomplete="off" placeholder="Digite para buscar…" role="combobox" aria-expanded="false" aria-controls="locList">
-        <ul id="locList" class="list" role="listbox" hidden></ul>
+      <div class="locrow">
+        <div class="combo">
+          <input id="loc" class="in" autocomplete="off" placeholder="Digite para buscar…" role="combobox" aria-expanded="false" aria-controls="locList">
+          <ul id="locList" class="list" role="listbox" hidden></ul>
+        </div>
+        <button id="newBtn" class="ghost" type="button" aria-expanded="false" aria-controls="newBox">+ Nova</button>
       </div>
       <div id="locHint" class="hint"></div>
+      <div id="newBox" class="newbox" hidden>
+        <label for="newLoc">Nova localidade</label>
+        <div class="locrow">
+          <input id="newLoc" class="in" maxlength="60" placeholder="Ex.: UFV MAUÉS">
+          <button id="newSave" class="ghost solid" type="button">Salvar</button>
+        </div>
+      </div>
     </div>
+    <div class="f"><label for="rm">Nº da RM</label><input id="rm" class="in" maxlength="90" placeholder="Ex.: 1692430 / 1692431 ou CAUTELA">
+      <div class="hint">Pode colocar várias RMs, letras e símbolos. Separe com “/” ou espaço.</div></div>
     <div class="row">
-      <div class="f"><label for="rm">Nº da RM</label><input id="rm" class="in" inputmode="numeric" placeholder="1692430"></div>
       <div class="f"><label for="qtd">Qtd. de volumes</label><input id="qtd" class="in" type="number" min="1" max="999" value="1"></div>
+      <div class="f"><span class="lbl">Data (hoje)</span><div class="in" id="dt" style="display:flex;align-items:center;font-weight:600"></div></div>
     </div>
-    <div class="f"><span class="lbl">Data</span><div class="in" id="dt" style="display:flex;align-items:center;font-weight:600"></div></div>
     <div class="f">
       <span class="lbl">Tamanho da placa</span>
       <div class="seg" id="size">
@@ -591,7 +608,7 @@ function closeList(){ul.hidden=true;inp.setAttribute('aria-expanded','false')}
 function choose(o){ if(o.t==='add') addLoc(o.nome); st.loc=o.nome; inp.value=o.nome; closeList(); updHint(); draw(); }
 function updHint(){const h=$('locHint');const v=clean(inp.value);
   if(!v){h.textContent='';h.className='hint';return}
-  if(exists(v)){h.textContent='';h.className='hint'}else{h.textContent='Não está na lista — escolha “Adicionar” para salvar.';h.className='hint warn'}}
+  if(exists(v)){h.textContent='';h.className='hint'}else{h.textContent='Não está na lista — clique em “+ Nova” para salvar.';h.className='hint warn'}}
 inp.addEventListener('input',()=>{hi=0;st.loc=clean(inp.value);openList();updHint();draw()});
 inp.addEventListener('focus',()=>{inp.select();openList()});
 inp.addEventListener('blur',()=>setTimeout(closeList,120));
@@ -634,7 +651,8 @@ function data(){
   const w=String(total).length<2?2:String(total).length;
   const date=hoje(); $('dt').textContent=date;
   const vols=[];for(let i=de;i<=ate;i++)vols.push(`${String(i).padStart(w,'0')}/${String(total).padStart(w,'0')}`);
-  return {loc:clean(inp.value)||st.loc, rm:$('rm').value.trim(), date, hdr:HDR, vols, total, de, ate, big:st.size==='g'};
+  const rm=$('rm').value.replace(/\s*\/\s*/g,' / ').replace(/\s*([,;])\s*/g,'$1 ').replace(/\s+/g,' ').trim();
+  return {loc:clean(inp.value)||st.loc, rm, date, hdr:HDR, vols, total, de, ate, big:st.size==='g'};
 }
 
 /* ---------- traçado comum (mm) para canvas e PDF ---------- */
@@ -647,7 +665,7 @@ function label(P,x,y,w,h,d,vol){
   P.img(x+pad,y+4*k,lw,lh);
   const hx=x+pad+lw+4*k, hw=x+w-pad-hx;
   const hs=fit(P,d.hdr,hw,17*k); P.text(d.hdr,hx+hw/2,y+4*k+lh/2+hs*PT*CAP/2,hs);
-  const fields=[['LOCALIDADE',d.loc,1.6],['RM',d.rm,1],['VOLUME',vol,1],['DATA',d.date,1]];
+  const fields=[['LOCALIDADE',d.loc,1.5],['RM',d.rm,1.2],['VOLUME',vol,1],['DATA',d.date,1]];
   const top=y+4*k+lh+5*k, cap=6*k, gap=3.5*k, bottom=y+h-pad;
   const unit=(bottom-top-fields.length*cap-(fields.length-1)*gap)/fields.reduce((a,f)=>a+f[2],0);
   let cy=top;
@@ -655,22 +673,33 @@ function label(P,x,y,w,h,d,vol){
     const bh=unit*wt;
     P.text(name,x+pad,cy+cap-1.6*k,9.5*k,'left');
     const by=cy+cap; P.rect(x+pad,by,w-2*pad,bh,{fill:'#f2f2f2',stroke:'#000',lw:.35*k});
-    const v=String(val||''), maxW=(w-2*pad)*0.9, maxPt=bh*1.6;
-    if(v){
-      const one=fit(P,v,maxW,maxPt);
-      let best=null;
-      if(name==='LOCALIDADE'&&v.includes(' ')){ // tenta 2 linhas equilibradas
-        const ws=v.split(' ');
-        for(let i=1;i<ws.length;i++){const a=ws.slice(0,i).join(' '),b=ws.slice(i).join(' ');const s=Math.min(fit(P,a,maxW,maxPt),fit(P,b,maxW,maxPt),bh/PT/2.6);if(!best||s>best.s)best={a,b,s}}
-      }
-      if(!best||one>=best.s*0.78) P.text(v,x+w/2,by+bh/2+one*PT*CAP/2,one);
-      else{
-        const lh2=best.s*PT*1.18, base=by+bh/2-lh2/2+best.s*PT*CAP/2;
-        P.text(best.a,x+w/2,base,best.s);P.text(best.b,x+w/2,base+lh2,best.s);
-      }
-    }
+    const v=String(val||'').trim();
+    if(v) boxText(P,v,x+pad,by,w-2*pad,bh,name==='LOCALIDADE'||name==='RM'?3:1);
     cy=by+bh+gap;
   }
+}
+// quebra o texto em até maxL linhas equilibradas, com a maior letra que couber
+function splitLines(ws,n){ // todas as formas de dividir as palavras em n linhas
+  if(n===1) return [[ws.join(' ')]];
+  const out=[];
+  for(let i=1;i<=ws.length-n+1;i++) for(const rest of splitLines(ws.slice(i),n-1)) out.push([ws.slice(0,i).join(' '),...rest]);
+  return out;
+}
+function boxText(P,v,bx,by,bw,bh,maxL){
+  const maxW=bw*0.9, maxPt=bh*1.6;
+  let ws=v.split(/\s+/).reduce((a,t)=>{if(a.length&&/^[\/,;+&-]+$/.test(t))a[a.length-1]+=' '+t;else a.push(t);return a},[]);
+  if(ws.length>14) ws=[ws.join(' ')];
+  let best=null;
+  for(let n=1;n<=Math.min(maxL,ws.length);n++){
+    const hCap=bh*0.76/(PT*(CAP+(n-1)*1.15));
+    for(const lines of splitLines(ws,n)){
+      const s=Math.min(hCap,...lines.map(l=>fit(P,l,maxW,maxPt)));
+      if(!best||s>best.s*(n>best.lines.length?1.22:1)) best={s,lines};
+    }
+  }
+  const n=best.lines.length, lh=best.s*PT*1.15, capH=best.s*PT*CAP;
+  const first=by+bh/2-((n-1)*lh+capH)/2+capH;
+  best.lines.forEach((l,i)=>P.text(l,bx+bw/2,first+i*lh,best.s));
 }
 function sheet(P,d,pi){
   const per=d.big?1:2, vs=d.vols.slice(pi*per,pi*per+per), m=6;
@@ -735,9 +764,15 @@ async function makePdf(){
 }
 
 /* ---------- eventos ---------- */
+$('newBtn').onclick=()=>{const b=$('newBox');b.hidden=!b.hidden;$('newBtn').setAttribute('aria-expanded',!b.hidden);if(!b.hidden){$('newLoc').value=clean(inp.value)&&!exists(inp.value)?clean(inp.value):'';$('newLoc').focus()}};
+function saveNew(){const n=clean($('newLoc').value);if(!n){$('newLoc').focus();return}
+  if(exists(n)){say(`“${n}” já está na lista.`,true)}else addLoc(n);
+  st.loc=n;inp.value=n;$('newBox').hidden=true;$('newBtn').setAttribute('aria-expanded','false');updHint();draw()}
+$('newSave').onclick=saveNew;
+$('newLoc').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();saveNew()}else if(e.key==='Escape'){$('newBox').hidden=true}});
+
 ['rm','qtd','de','ate'].forEach(id=>$(id).addEventListener('input',()=>{
   if(id==='qtd'){const t=parseInt($('qtd').value)||1;$('de').value=1;$('ate').value=t}
-  if(id==='rm')$('rm').value=$('rm').value.replace(/\D/g,'');
   draw()}));
 $('size').querySelectorAll('button').forEach(b=>{b.setAttribute('aria-pressed',b.dataset.v===st.size);b.onclick=()=>{st.size=b.dataset.v;store.set('pl_size',st.size);$('size').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));page=0;draw()}});
 $('pp').onclick=()=>{page--;draw()}; $('np').onclick=()=>{page++;draw()};
