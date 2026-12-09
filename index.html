@@ -33,7 +33,7 @@ button,input,select{font:inherit;color:inherit}
 </style>
 <header class="top">
   <img id="topLogo" alt="Oliveira Energia">
-  <div><h1>Placas de volume</h1><p>Identificação das caixas expedidas · PDF pronto para imprimir</p></div>
+  <div><h1>Placas de volume</h1><p>Identificação das caixas expedidas · pronto para imprimir</p></div>
 </header>
 
 <style>
@@ -83,10 +83,7 @@ summary{cursor:pointer;color:var(--muted);padding:6px 0}
       <div class="f"><label for="rm">Nº da RM</label><input id="rm" class="in" inputmode="numeric" placeholder="1692430"></div>
       <div class="f"><label for="qtd">Qtd. de volumes</label><input id="qtd" class="in" type="number" min="1" max="999" value="1"></div>
     </div>
-    <div class="row">
-      <div class="f"><label for="dt">Data</label><input id="dt" class="in" type="date"></div>
-      <div class="f"><label for="hdr">Cabeçalho</label><input id="hdr" class="in" value="LOGÍSTICA - PIE"></div>
-    </div>
+    <div class="f"><span class="lbl">Data</span><div class="in" id="dt" style="display:flex;align-items:center;font-weight:600"></div></div>
     <div class="f">
       <span class="lbl">Tamanho da placa</span>
       <div class="seg" id="size">
@@ -568,8 +565,8 @@ const st = {loc:'', size: store.get('pl_size','n')};
 const COL='placas_localidades';
 const logoImg = new Image(); logoImg.src = LOGO; logoImg.onload = () => draw();
 $('topLogo').src = LOGO;
-$('hdr').value = store.get('pl_hdr','LOGÍSTICA - PIE');
-const today = new Date(); $('dt').value = `${today.getFullYear()}-${String(today.getMonth()+1).padStart(2,'0')}-${String(today.getDate()).padStart(2,'0')}`;
+const HDR='LOGÍSTICA - PIE';
+const hoje=()=>{const t=new Date();return `${String(t.getDate()).padStart(2,'0')}/${String(t.getMonth()+1).padStart(2,'0')}/${String(t.getFullYear()).slice(2)}`};
 
 const all = () => {const m=new Map();BASE.forEach(n=>m.set(norm(n),{nome:n,custom:false}));extras.forEach(e=>{if(!m.has(norm(e.nome)))m.set(norm(e.nome),{nome:e.nome,custom:true,id:e.id})});return [...m.values()].sort((a,b)=>a.nome.localeCompare(b.nome,'pt-BR'))};
 const exists = n => all().some(x=>norm(x.nome)===norm(n));
@@ -635,10 +632,9 @@ function data(){
   let de=Math.max(1,parseInt($('de').value)||1), ate=Math.max(1,parseInt($('ate').value)||total);
   de=Math.min(de,total); ate=Math.min(Math.max(ate,de),total);
   const w=String(total).length<2?2:String(total).length;
-  const [y,m,d]=($('dt').value||'').split('-');
-  const date=y?`${d}/${m}/${y.slice(2)}`:'';
+  const date=hoje(); $('dt').textContent=date;
   const vols=[];for(let i=de;i<=ate;i++)vols.push(`${String(i).padStart(w,'0')}/${String(total).padStart(w,'0')}`);
-  return {loc:clean(inp.value)||st.loc, rm:$('rm').value.trim(), date, hdr:clean($('hdr').value), vols, total, de, ate, big:st.size==='g'};
+  return {loc:clean(inp.value)||st.loc, rm:$('rm').value.trim(), date, hdr:HDR, vols, total, de, ate, big:st.size==='g'};
 }
 
 /* ---------- traçado comum (mm) para canvas e PDF ---------- */
@@ -739,9 +735,8 @@ async function makePdf(){
 }
 
 /* ---------- eventos ---------- */
-['rm','qtd','dt','hdr','de','ate'].forEach(id=>$(id).addEventListener('input',()=>{
+['rm','qtd','de','ate'].forEach(id=>$(id).addEventListener('input',()=>{
   if(id==='qtd'){const t=parseInt($('qtd').value)||1;$('de').value=1;$('ate').value=t}
-  if(id==='hdr')store.set('pl_hdr',$('hdr').value);
   if(id==='rm')$('rm').value=$('rm').value.replace(/\D/g,'');
   draw()}));
 $('size').querySelectorAll('button').forEach(b=>{b.setAttribute('aria-pressed',b.dataset.v===st.size);b.onclick=()=>{st.size=b.dataset.v;store.set('pl_size',st.size);$('size').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));page=0;draw()}});
