@@ -68,6 +68,15 @@ summary{cursor:pointer;color:var(--muted);padding:6px 0}
 .go:disabled{opacity:.5;cursor:not-allowed}
 .go small{display:block;font-weight:400;font-size:13px;opacity:.9}
 .msg{font-size:14px;margin-top:10px;min-height:1.4em}
+.side2{margin:0 0 16px;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--field)}
+.side2[hidden]{display:none}
+.s2t{font-weight:700;font-size:15px}.s2t small{font-weight:400;color:var(--muted);font-size:13px}
+.chk{display:flex;gap:10px;align-items:center;font-weight:600;font-size:15px;cursor:pointer;min-height:36px}
+.chk input{width:20px;height:20px;accent-color:var(--green)}
+#side2f{margin-top:12px}
+.locrow3{display:grid;grid-template-columns:76px minmax(0,1fr) auto;gap:8px}
+.list li>span{display:flex;align-items:baseline}
+.list .cod{flex:none;display:inline-block;min-width:2.4em;margin-right:8px;color:var(--green-d);font-variant-numeric:tabular-nums}
 .locrow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
 .ghost{height:46px;padding:0 14px;border:1.5px solid var(--green);border-radius:8px;background:transparent;color:var(--green-d);font-weight:700;cursor:pointer;white-space:nowrap}
 .ghost.solid{background:var(--green);color:#fff}
@@ -81,7 +90,7 @@ summary{cursor:pointer;color:var(--muted);padding:6px 0}
       <label for="loc">Localidade</label>
       <div class="locrow">
         <div class="combo">
-          <input id="loc" class="in" autocomplete="off" placeholder="Digite para buscar…" role="combobox" aria-expanded="false" aria-controls="locList">
+          <input id="loc" class="in" autocomplete="off" placeholder="Código ou nome…" role="combobox" aria-expanded="false" aria-controls="locList">
           <ul id="locList" class="list" role="listbox" hidden></ul>
         </div>
         <button id="newBtn" class="ghost" type="button" aria-expanded="false" aria-controls="newBox">+ Nova</button>
@@ -89,7 +98,8 @@ summary{cursor:pointer;color:var(--muted);padding:6px 0}
       <div id="locHint" class="hint"></div>
       <div id="newBox" class="newbox" hidden>
         <label for="newLoc">Nova localidade</label>
-        <div class="locrow">
+        <div class="locrow3">
+          <input id="newCod" class="in" inputmode="numeric" aria-label="Código" placeholder="Cód.">
           <input id="newLoc" class="in" maxlength="60" placeholder="Ex.: UFV MAUÉS">
           <button id="newSave" class="ghost solid" type="button">Salvar</button>
         </div>
@@ -101,11 +111,26 @@ summary{cursor:pointer;color:var(--muted);padding:6px 0}
       <div class="f"><label for="qtd">Qtd. de volumes</label><input id="qtd" class="in" type="number" min="1" max="999" value="1"></div>
       <div class="f"><span class="lbl">Data (hoje)</span><div class="in" id="dt" style="display:flex;align-items:center;font-weight:600"></div></div>
     </div>
+    <div id="side2" class="side2" hidden>
+      <div class="s2t">Outro lado da folha <small>(opcional — outra localidade com 1 volume)</small></div>
+      <div id="side2f">
+        <div class="f">
+          <label for="loc2">Localidade (lado direito)</label>
+          <div class="combo">
+            <input id="loc2" class="in" autocomplete="off" placeholder="Código ou nome…" role="combobox" aria-expanded="false" aria-controls="locList2">
+            <ul id="locList2" class="list" role="listbox" hidden></ul>
+          </div>
+          <div id="locHint2" class="hint"></div>
+        </div>
+        <div class="f" style="margin-bottom:4px"><label for="rm2">Nº da RM (lado direito)</label><input id="rm2" class="in" maxlength="90" placeholder="Ex.: 1692500 ou CAUTELA"></div>
+        <div class="hint">Volume 01/01 e data de hoje.</div>
+      </div>
+    </div>
     <div class="f">
       <span class="lbl">Tamanho da placa</span>
       <div class="seg" id="size">
         <button type="button" data-v="n" aria-pressed="true">Padrão<small>2 por folha A4</small></button>
-        <button type="button" data-v="g" aria-pressed="false">Grande<small>1 por folha A4</small></button>
+        <button type="button" data-v="g" aria-pressed="false">Grande<small>1 por folha A4, deitada</small></button>
       </div>
     </div>
     <div class="row">
@@ -585,49 +610,63 @@ $('topLogo').src = LOGO;
 const HDR='LOGÍSTICA - PIE';
 const hoje=()=>{const t=new Date();return `${String(t.getDate()).padStart(2,'0')}/${String(t.getMonth()+1).padStart(2,'0')}/${String(t.getFullYear()).slice(2)}`};
 
-const all = () => {const m=new Map();BASE.forEach(n=>m.set(norm(n),{nome:n,custom:false}));extras.forEach(e=>{if(!m.has(norm(e.nome)))m.set(norm(e.nome),{nome:e.nome,custom:true,id:e.id})});return [...m.values()].sort((a,b)=>a.nome.localeCompare(b.nome,'pt-BR'))};
+const all = () => {const m=new Map();BASE.forEach((n,i)=>m.set(norm(n),{nome:n,cod:i+1,custom:false}));extras.forEach(e=>{if(!m.has(norm(e.nome)))m.set(norm(e.nome),{nome:e.nome,cod:e.cod||null,custom:true,id:e.id})});return [...m.values()].sort((a,b)=>(a.cod||1e9)-(b.cod||1e9)||a.nome.localeCompare(b.nome,'pt-BR'))};
+const nextCod = () => Math.max(0,...all().map(x=>x.cod||0))+1;
+const codUsed = c => all().some(x=>x.cod===c);
 const exists = n => all().some(x=>norm(x.nome)===norm(n));
 
-/* ---------- localidade combobox ---------- */
-const inp=$('loc'), ul=$('locList'); let opts=[], hi=0;
-function openList(){
-  const q=norm(inp.value); const items=all().filter(x=>!q||norm(x.nome).includes(q));
-  items.sort((a,b)=>(norm(b.nome).startsWith(q))-(norm(a.nome).startsWith(q)));
-  opts=items.map(x=>({t:'pick',nome:x.nome,custom:x.custom}));
-  if(q && !exists(inp.value)) opts.push({t:'add',nome:clean(inp.value)});
-  hi=Math.min(hi,Math.max(opts.length-1,0));
-  ul.replaceChildren(...opts.map((o,i)=>{const li=document.createElement('li');li.setAttribute('role','option');if(i===hi)li.className='on';
-    if(o.t==='add'){li.classList.add('add');li.textContent=`+ Adicionar “${o.nome}” e salvar`;}
-    else{const s=document.createElement('span');s.textContent=o.nome;li.append(s);if(o.custom){const sm=document.createElement('small');sm.textContent='adicionada';li.append(sm)}}
-    li.addEventListener('mousedown',e=>{e.preventDefault();choose(o)});return li}));
-  if(!opts.length){const li=document.createElement('li');li.textContent='Nenhuma localidade';ul.replaceChildren(li)}
-  ul.hidden=false;inp.setAttribute('aria-expanded','true');
-  ul.children[hi]?.scrollIntoView({block:'nearest'});
+/* ---------- localidade combobox (reutilizável) ---------- */
+const combos=[];
+function makeCombo(inp,ul,hintEl){
+  let opts=[],hi=0;
+  function open(){
+    const q=norm(inp.value), num=/^\d+$/.test(q);
+    const items=all().filter(x=>!q||(num?String(x.cod||'').startsWith(q):norm(x.nome).includes(q)||String(x.cod)===q));
+    const rank=x=>num?(String(x.cod)===q?0:1):(norm(x.nome).startsWith(q)?0:1);
+    items.sort((a,b)=>rank(a)-rank(b));
+    opts=items.map(x=>({t:'pick',nome:x.nome,cod:x.cod,custom:x.custom}));
+    if(q && !num && !exists(inp.value)) opts.push({t:'add',nome:clean(inp.value)});
+    hi=Math.min(hi,Math.max(opts.length-1,0));
+    ul.replaceChildren(...opts.map((o,i)=>{const li=document.createElement('li');li.setAttribute('role','option');if(i===hi)li.className='on';
+      if(o.t==='add'){li.classList.add('add');li.textContent=`+ Adicionar “${o.nome}” e salvar`;}
+      else{const sp=document.createElement('span');const cb=document.createElement('b');cb.className='cod';cb.textContent=o.cod||'–';sp.append(cb,o.nome);li.append(sp);if(o.custom){const sm=document.createElement('small');sm.textContent='adicionada';li.append(sm)}}
+      li.addEventListener('mousedown',e=>{e.preventDefault();choose(o)});return li}));
+    if(!opts.length){const li=document.createElement('li');li.textContent=num?'Nenhuma localidade com esse código':'Nenhuma localidade';ul.replaceChildren(li)}
+    ul.hidden=false;inp.setAttribute('aria-expanded','true');
+    ul.children[hi]?.scrollIntoView({block:'nearest'});
+  }
+  function close(){ul.hidden=true;inp.setAttribute('aria-expanded','false')}
+  function choose(o){ if(o.t==='add') addLoc(o.nome); inp.value=o.nome; close(); hint(); draw(); }
+  function hint(){const v=clean(inp.value);
+    if(!v||exists(v)){hintEl.textContent='';hintEl.className='hint';return}
+    if(/^\d+$/.test(v)){hintEl.textContent='Escolha a localidade na lista (Enter seleciona).';hintEl.className='hint warn';return}
+    hintEl.textContent='Não está na lista — escolha “+ Adicionar” na lista ou use “+ Nova”.';hintEl.className='hint warn'}
+  inp.addEventListener('input',()=>{hi=0;open();hint();draw()});
+  inp.addEventListener('focus',()=>{inp.select();open()});
+  inp.addEventListener('blur',()=>setTimeout(()=>{close();const v=clean(inp.value);if(/^\d+$/.test(v)){const f=all().find(x=>String(x.cod)===v);if(f){inp.value=f.nome;hint();draw()}}},120));
+  inp.addEventListener('keydown',e=>{
+    if(e.key==='ArrowDown'){e.preventDefault();if(ul.hidden)open();else{hi=Math.min(hi+1,opts.length-1);open()}}
+    else if(e.key==='ArrowUp'){e.preventDefault();hi=Math.max(hi-1,0);open()}
+    else if(e.key==='Enter'){e.preventDefault();if(opts[hi])choose(opts[hi])}
+    else if(e.key==='Escape'){close()}
+  });
+  const c={hint};combos.push(c);return c;
 }
-function closeList(){ul.hidden=true;inp.setAttribute('aria-expanded','false')}
-function choose(o){ if(o.t==='add') addLoc(o.nome); st.loc=o.nome; inp.value=o.nome; closeList(); updHint(); draw(); }
-function updHint(){const h=$('locHint');const v=clean(inp.value);
-  if(!v){h.textContent='';h.className='hint';return}
-  if(exists(v)){h.textContent='';h.className='hint'}else{h.textContent='Não está na lista — clique em “+ Nova” para salvar.';h.className='hint warn'}}
-inp.addEventListener('input',()=>{hi=0;st.loc=clean(inp.value);openList();updHint();draw()});
-inp.addEventListener('focus',()=>{inp.select();openList()});
-inp.addEventListener('blur',()=>setTimeout(closeList,120));
-inp.addEventListener('keydown',e=>{
-  if(e.key==='ArrowDown'){e.preventDefault();if(ul.hidden)openList();else{hi=Math.min(hi+1,opts.length-1);openList()}}
-  else if(e.key==='ArrowUp'){e.preventDefault();hi=Math.max(hi-1,0);openList()}
-  else if(e.key==='Enter'){e.preventDefault();if(opts[hi])choose(opts[hi])}
-  else if(e.key==='Escape'){closeList()}
-});
+const inp=$('loc');
+makeCombo(inp,$('locList'),$('locHint'));
+makeCombo($('loc2'),$('locList2'),$('locHint2'));
+function updHint(){combos.forEach(c=>c.hint())}
 
 /* ---------- localidades salvas ---------- */
 const slug = n => norm(n).replace(/[^A-Z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,80)||'X';
-async function addLoc(nome){
+async function addLoc(nome,cod){
   nome=clean(nome); if(!nome||exists(nome)) return;
+  cod=parseInt(cod)||0; if(!cod||codUsed(cod)) cod=nextCod();
   const id=slug(nome);
-  extras=[...extras.filter(e=>e.id!==id),{id,nome}]; renderSaved();
-  if(db){ try{ await db.collection().doc(id).set({nome,criadoEm:Date.now()}); say(`“${nome}” salva para toda a equipe.`); store.set('pl_cache',extras); }
-          catch(e){ say('Não consegui salvar no Firebase; ficou pendente neste computador e será enviada depois.',true); store.set('pl_extras',[...store.get('pl_extras',[]),{id,nome}]); } }
-  else { store.set('pl_extras',[...store.get('pl_extras',[]),{id,nome}]); say(`“${nome}” salva neste computador (Firebase não conectado).`); }
+  extras=[...extras.filter(e=>e.id!==id),{id,nome,cod}]; renderSaved();
+  if(db){ try{ await db.collection().doc(id).set({nome,cod,criadoEm:Date.now()}); say(`${cod} · “${nome}” salva para toda a equipe.`); store.set('pl_cache',extras); }
+          catch(e){ say('Não consegui salvar no Firebase; ficou pendente neste computador e será enviada depois.',true); store.set('pl_extras',[...store.get('pl_extras',[]),{id,nome,cod}]); } }
+  else { store.set('pl_extras',[...store.get('pl_extras',[]),{id,nome,cod}]); say(`${cod} · “${nome}” salva neste computador (Firebase não conectado).`); }
 }
 async function delLoc(id){
   const it=extras.find(e=>e.id===id); extras=extras.filter(e=>e.id!==id); renderSaved();
@@ -637,13 +676,15 @@ async function delLoc(id){
 }
 function renderSaved(){
   $('savedSum').textContent=`Localidades adicionadas (${extras.length})`;
-  $('saved').replaceChildren(...extras.slice().sort((a,b)=>a.nome.localeCompare(b.nome,'pt-BR')).map(e=>{const li=document.createElement('li');const s=document.createElement('span');s.textContent=e.nome;const b=document.createElement('button');b.type='button';b.textContent='Remover';b.onclick=()=>delLoc(e.id);li.append(s,b);return li}));
+  $('saved').replaceChildren(...extras.slice().sort((a,b)=>a.nome.localeCompare(b.nome,'pt-BR')).map(e=>{const li=document.createElement('li');const s=document.createElement('span');s.textContent=(e.cod?e.cod+' · ':'')+e.nome;const b=document.createElement('button');b.type='button';b.textContent='Remover';b.onclick=()=>delLoc(e.id);li.append(s,b);return li}));
   if(!extras.length){const li=document.createElement('li');li.textContent='Nenhuma ainda.';$('saved').replaceChildren(li)}
   updHint();
 }
 function say(t,warn){const m=$('msg');m.textContent=t;m.style.color=warn?'var(--red)':'var(--green-d)'}
 
 /* ---------- dados das placas ---------- */
+const locOk=v=>/^\d+$/.test(clean(v))?'':clean(v);
+const normRm=v=>String(v||'').replace(/\s*\/\s*/g,' / ').replace(/\s*([,;])\s*/g,'$1 ').replace(/\s+/g,' ').trim();
 function data(){
   const total=Math.max(1,Math.min(999,parseInt($('qtd').value)||1));
   let de=Math.max(1,parseInt($('de').value)||1), ate=Math.max(1,parseInt($('ate').value)||total);
@@ -651,20 +692,25 @@ function data(){
   const w=String(total).length<2?2:String(total).length;
   const date=hoje(); $('dt').textContent=date;
   const vols=[];for(let i=de;i<=ate;i++)vols.push(`${String(i).padStart(w,'0')}/${String(total).padStart(w,'0')}`);
-  const rm=$('rm').value.replace(/\s*\/\s*/g,' / ').replace(/\s*([,;])\s*/g,'$1 ').replace(/\s+/g,' ').trim();
-  return {loc:clean(inp.value)||st.loc, rm, date, hdr:HDR, vols, total, de, ate, big:st.size==='g'};
+  const rm=normRm($('rm').value);
+  const big=st.size==='g', can2=!big&&vols.length===1;
+  $('side2').hidden=!can2;
+  let side2=null;
+  if(can2){const l2=locOk($('loc2').value), r2=normRm($('rm2').value); if(l2||r2) side2={loc:l2,rm:r2}}
+  return {loc:locOk(inp.value), rm, date, hdr:HDR, vols, total, de, ate, big, side2};
 }
 
 /* ---------- traçado comum (mm) para canvas e PDF ---------- */
 const PT=0.3528, CAP=0.72;
 function fit(P,txt,maxW,maxPt){let s=maxPt;while(s>6&&P.w(txt,s)>maxW)s-=1;return s}
 function label(P,x,y,w,h,d,vol){
-  const k=w/148.5, pad=6*k;
+  const k=Math.min(w/148.5,h/210), pad=6*k, wide=w>h*1.2;
   P.rect(x,y,w,h,{stroke:'#000',lw:.5*k});
   const lw=36*k, lh=lw*300/435;
   P.img(x+pad,y+4*k,lw,lh);
   const hx=x+pad+lw+4*k, hw=x+w-pad-hx;
-  const hs=fit(P,d.hdr,hw,17*k); P.text(d.hdr,hx+hw/2,y+4*k+lh/2+hs*PT*CAP/2,hs);
+  const hs=fit(P,d.hdr,hw,wide?lh*0.4/(PT*CAP):17*k);
+  if(wide) P.text(d.hdr,x+w-pad,y+4*k+lh/2+hs*PT*CAP/2,hs,'right'); else P.text(d.hdr,hx+hw/2,y+4*k+lh/2+hs*PT*CAP/2,hs);
   const fields=[['LOCALIDADE',d.loc,1.5],['RM',d.rm,1.2],['VOLUME',vol,1],['DATA',d.date,1]];
   const top=y+4*k+lh+5*k, cap=6*k, gap=3.5*k, bottom=y+h-pad;
   const unit=(bottom-top-fields.length*cap-(fields.length-1)*gap)/fields.reduce((a,f)=>a+f[2],0);
@@ -703,12 +749,13 @@ function boxText(P,v,bx,by,bw,bh,maxL){
 }
 function sheet(P,d,pi){
   const per=d.big?1:2, vs=d.vols.slice(pi*per,pi*per+per), m=6;
-  if(d.big){ label(P,m,m,210-2*m,297-2*m,d,vs[0]); return }
+  if(d.big){ label(P,m,m,297-2*m,210-2*m,d,vs[0]); return }
   const cw=297/2;
   vs.forEach((v,i)=>label(P,i*cw+m,m,cw-2*m,210-2*m,d,v));
-  if(vs.length>1) P.line(cw,3,cw,207);
+  if(vs.length===1&&d.side2){label(P,cw+m,m,cw-2*m,210-2*m,{...d,loc:d.side2.loc,rm:d.side2.rm},'01/01')}
+  if(vs.length>1||d.side2) P.line(cw,3,cw,207);
 }
-const pageDims=d=>d.big?[210,297]:[297,210];
+const pageDims=d=>[297,210];
 
 /* ---------- prévia ---------- */
 const cv=$('cv'), ctx=cv.getContext('2d');
@@ -732,7 +779,7 @@ function draw(){
   sheet(canvasP(sc),d,page);
   $('pn').textContent=`${page+1} / ${pages}`; $('pp').disabled=page===0; $('np').disabled=page>=pages-1;
   $('pvTitle').textContent=d.big?'Prévia · placa grande':'Prévia · 2 placas por folha';
-  const n=d.vols.length; $('goSub').textContent=`${n} placa${n>1?'s':''} · ${pages} folha${pages>1?'s':''}`;
+  const n=d.vols.length+(d.side2?1:0); $('goSub').textContent=`${n} placa${n>1?'s':''} · ${pages} folha${pages>1?'s':''}`;
   $('go').disabled=!d.loc||!d.rm||!d.date;
 }
 
@@ -740,7 +787,7 @@ function draw(){
 async function makePdf(){
   const d=data(); if(!window.jspdf){say('Biblioteca de PDF ainda carregando, tente de novo.',true);return}
   const [pw,ph]=pageDims(d);
-  const doc=new window.jspdf.jsPDF({orientation:d.big?'portrait':'landscape',unit:'mm',format:'a4'});
+  const doc=new window.jspdf.jsPDF({orientation:'landscape',unit:'mm',format:'a4'});
   doc.setFont('helvetica','bold');
   const P={
     rect(x,y,w,h,o){doc.setLineDashPattern([],0);doc.setLineWidth(o.lw||.3);doc.setDrawColor(0);if(o.fill){doc.setFillColor(o.fill);doc.rect(x,y,w,h,'FD')}else doc.rect(x,y,w,h,'S')},
@@ -750,7 +797,7 @@ async function makePdf(){
     text(t,x,y,pt,al){doc.setFontSize(pt);doc.setTextColor(0);doc.text(t,x,y,{align:al||'center'})}
   };
   const pages=Math.ceil(d.vols.length/(d.big?1:2));
-  for(let i=0;i<pages;i++){if(i)doc.addPage('a4',d.big?'portrait':'landscape');sheet(P,d,i)}
+  for(let i=0;i<pages;i++){if(i)doc.addPage('a4','landscape');sheet(P,d,i)}
   const name0=`Placas_RM${d.rm.replace(/[^0-9A-Za-z]/g,'')}_${slug(d.loc)}${d.big?'_grande':''}.pdf`;
   const url=URL.createObjectURL(doc.output('blob'));
   let fr=document.getElementById('printFrame'); if(fr) fr.remove();
@@ -758,20 +805,23 @@ async function makePdf(){
   fr.style.cssText='position:fixed;right:0;bottom:0;width:1px;height:1px;border:0;opacity:0';
   let ok=false; const fb=setTimeout(()=>{if(!ok){window.open(url,'_blank');say('Abri o PDF em outra aba — use Ctrl+P para imprimir.')}},5000);
   say('Preparando impressão…');
-  fr.onload=()=>{ok=true;clearTimeout(fb);setTimeout(()=>{try{fr.contentWindow.focus();fr.contentWindow.print();say(`Enviado para impressão: ${d.vols.length} placa${d.vols.length>1?'s':''}.`)}
+  fr.onload=()=>{ok=true;clearTimeout(fb);setTimeout(()=>{try{fr.contentWindow.focus();fr.contentWindow.print();say(`Enviado para impressão: ${d.vols.length+(d.side2?1:0)} placa${d.vols.length+(d.side2?1:0)>1?'s':''}.`)}
     catch(e){window.open(url,'_blank');say('Abri o PDF em outra aba — use Ctrl+P para imprimir.')}},300)};
   fr.src=url; document.body.append(fr);
 }
 
 /* ---------- eventos ---------- */
-$('newBtn').onclick=()=>{const b=$('newBox');b.hidden=!b.hidden;$('newBtn').setAttribute('aria-expanded',!b.hidden);if(!b.hidden){$('newLoc').value=clean(inp.value)&&!exists(inp.value)?clean(inp.value):'';$('newLoc').focus()}};
+$('newBtn').onclick=()=>{const b=$('newBox');b.hidden=!b.hidden;$('newBtn').setAttribute('aria-expanded',!b.hidden);if(!b.hidden){$('newLoc').value=clean(inp.value)&&!exists(inp.value)&&!/^\d+$/.test(clean(inp.value))?clean(inp.value):'';$('newCod').value=nextCod();$('newLoc').focus()}};
 function saveNew(){const n=clean($('newLoc').value);if(!n){$('newLoc').focus();return}
-  if(exists(n)){say(`“${n}” já está na lista.`,true)}else addLoc(n);
+  const c=parseInt($('newCod').value)||0;
+  if(c&&codUsed(c)&&!exists(n)){say(`O código ${c} já é de outra localidade — use ${nextCod()}.`,true);$('newCod').focus();return}
+  if(exists(n)){say(`“${n}” já está na lista.`,true)}else addLoc(n,c);
   st.loc=n;inp.value=n;$('newBox').hidden=true;$('newBtn').setAttribute('aria-expanded','false');updHint();draw()}
 $('newSave').onclick=saveNew;
+$('newCod').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('newLoc').focus()}});
 $('newLoc').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();saveNew()}else if(e.key==='Escape'){$('newBox').hidden=true}});
 
-['rm','qtd','de','ate'].forEach(id=>$(id).addEventListener('input',()=>{
+['rm','qtd','de','ate','rm2'].forEach(id=>$(id).addEventListener('input',()=>{
   if(id==='qtd'){const t=parseInt($('qtd').value)||1;$('de').value=1;$('ate').value=t}
   draw()}));
 $('size').querySelectorAll('button').forEach(b=>{b.setAttribute('aria-pressed',b.dataset.v===st.size);b.onclick=()=>{st.size=b.dataset.v;store.set('pl_size',st.size);$('size').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));page=0;draw()}});
@@ -796,11 +846,11 @@ $('dbState').textContent='Conectando ao Firebase…';
   db.collection().onSnapshot({includeMetadataChanges:false},snap=>{
     clearTimeout(t);
     const pend=store.get('pl_extras',[]);
-    extras=snap.docs.map(s=>({id:s.id,nome:clean(s.data().nome)})).filter(e=>e.nome);
+    extras=snap.docs.map(s=>({id:s.id,nome:clean(s.data().nome),cod:parseInt(s.data().cod)||null})).filter(e=>e.nome);
     store.set('pl_cache',extras);
     renderSaved(); draw();
     $('dbState').textContent=snap.metadata.fromCache?'Sem conexão — mostrando a última lista sincronizada.':'Sincronizado com o Firebase · lista compartilhada com a equipe.';
-    if(!snap.metadata.fromCache&&pend.length){pend.filter(l=>!extras.some(e=>e.id===l.id)).forEach(l=>db.collection().doc(l.id).set({nome:l.nome,criadoEm:Date.now()}).catch(()=>{}));store.set('pl_extras',[])}
+    if(!snap.metadata.fromCache&&pend.length){pend.filter(l=>!extras.some(e=>e.id===l.id)).forEach(l=>db.collection().doc(l.id).set({nome:l.nome,cod:l.cod||null,criadoEm:Date.now()}).catch(()=>{}));store.set('pl_extras',[])}
   },e=>{clearTimeout(t);db=null;$('dbState').textContent='Sem permissão no Firebase (confira as regras): '+(e.code||'');});
 })();
 }
