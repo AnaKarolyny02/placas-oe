@@ -46,7 +46,7 @@ button,input,select{font:inherit;color:inherit}
 </style>
 <nav class="tabs" role="tablist">
   <button type="button" role="tab" id="tb-placas" aria-selected="true" aria-controls="tabPlacas">Placas de volume (A4)</button>
-  <button type="button" role="tab" id="tb-zebra" aria-selected="false" aria-controls="tabZebra">Etiqueta Zebra 100×50</button>
+  <button type="button" role="tab" id="tb-zebra" aria-selected="false" aria-controls="tabZebra">Etiqueta Zebra 90×45</button>
 </nav>
 
 <style>
@@ -199,9 +199,9 @@ summary{cursor:pointer;color:var(--muted);padding:6px 0}
     <div id="zmsg" class="msg" role="status"></div>
   </section>
   <section class="prev" aria-label="Prévia da etiqueta">
-    <div class="ph"><h2>Prévia · etiqueta 100 × 50 mm</h2></div>
+    <div class="ph"><h2>Prévia · etiqueta 90 × 45 mm</h2></div>
     <div class="zprev"><canvas id="cvz"></canvas></div>
-    <p class="tip">Na impressão, escolha a impressora Zebra com papel 100 × 50 mm, escala 100% / “tamanho real” e margens nenhuma.</p>
+    <p class="tip">Na impressão, escolha a impressora Zebra com papel 90 × 45 mm, escala 100% / “tamanho real” e margens nenhuma.</p>
   </section>
 </main>
 
@@ -854,14 +854,15 @@ function printDoc(doc,tell,done){
 }
 
 /* ---------- etiqueta Zebra 100x50 ---------- */
+const ZW=90, ZH=45;
 const zst={mod:store.get('z_mod','1')};
 $('zconf').value=store.get('z_conf','');
 function zdata(){const date=hoje();$('zdt').textContent=date;
   return {mod:zst.mod,qtd:clean($('zqtd').value),conf:clean($('zconf').value),date,cop:Math.max(1,Math.min(300,parseInt($('zcop').value)||1))}}
 function zlabel(P,d){
-  const m=1.5, W=100, H=50, x0=m+2, xr=W-m-2;
+  const m=1.5, W=ZW, H=ZH, x0=m+2, xr=W-m-2;
   P.rect(m,m,W-2*m,H-2*m,{stroke:'#000',lw:.4});
-  const y0=m+1.8, lw=26, lh=lw*300/435;
+  const y0=m+1.6, lw=23.5, lh=lw*300/435;
   P.img(x0,y0,lw,lh);
   const rx=x0+lw+2.5, rw=xr-rx;
   if(d.mod==='1'){
@@ -873,7 +874,7 @@ function zlabel(P,d){
     if(d.qtd) boxText(P,d.qtd,rx,y0+3.4,rw,lh-3.4,2);
   }
   const rows=d.mod==='1'?[['QUANTIDADE',d.qtd,2],['CONFERIDO POR',d.conf,2],['DATA',d.date,1]]:[['CONFERIDO POR',d.conf,2],['DATA',d.date,1]];
-  const top=y0+lh+1.8, bottom=H-m-1.8, gap=1.2, rh=(bottom-top-gap*(rows.length-1))/rows.length, cw=25;
+  const top=y0+lh+1.8, bottom=H-m-1.8, gap=1.2, rh=(bottom-top-gap*(rows.length-1))/rows.length, cw=23;
   rows.forEach(([cap,val,ml],i)=>{
     const y=top+i*(rh+gap);
     P.text(cap+':',x0,y+rh/2+6.5*PT*CAP/2,6.5,'left');
@@ -886,15 +887,15 @@ function zdraw(){
   const d=zdata(), wpx=cvz.clientWidth||520, dpr=devicePixelRatio||1;
   cvz.width=Math.round(wpx*dpr); cvz.height=Math.round(wpx*dpr/2);
   const c=cvz.getContext('2d'); c.fillStyle='#fff'; c.fillRect(0,0,cvz.width,cvz.height);
-  zlabel(canvasP(cvz.width/100,c),d);
+  zlabel(canvasP(cvz.width/ZW,c),d);
   $('zgoSub').textContent=`${d.cop} etiqueta${d.cop>1?'s':''} · modelo ${d.mod}`;
   $('zgo').disabled=!d.qtd||!d.conf;
 }
 function zprint(){
   const d=zdata(); if(!window.jspdf){zsay('Biblioteca de PDF ainda carregando, tente de novo.',true);return}
-  const doc=new window.jspdf.jsPDF({orientation:'landscape',unit:'mm',format:[100,50]});
+  const doc=new window.jspdf.jsPDF({orientation:'landscape',unit:'mm',format:[ZW,ZH]});
   doc.setFont('helvetica','bold'); const P=pdfP(doc);
-  for(let i=0;i<d.cop;i++){if(i)doc.addPage([100,50],'landscape');zlabel(P,d)}
+  for(let i=0;i<d.cop;i++){if(i)doc.addPage([ZW,ZH],'landscape');zlabel(P,d)}
   printDoc(doc,zsay,`Enviado para impressão: ${d.cop} etiqueta${d.cop>1?'s':''}.`);
 }
 function zsay(t,warn){const m=$('zmsg');m.textContent=t;m.style.color=warn?'var(--red)':'var(--green-d)'}
