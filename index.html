@@ -33,8 +33,21 @@ button,input,select{font:inherit;color:inherit}
 </style>
 <header class="top">
   <img id="topLogo" alt="Oliveira Energia">
-  <div><h1>Placas de volume</h1><p>Identificação das caixas expedidas · pronto para imprimir</p></div>
+  <div><h1>Placas e etiquetas</h1><p>Logística · pronto para imprimir</p></div>
 </header>
+<style>
+.tabs{display:flex;gap:4px;padding:0 max(4vw,16px);background:var(--green);overflow-x:auto}
+.tabs button{border:0;background:transparent;color:#fff;opacity:.8;font-weight:700;font-size:15px;padding:12px 16px;min-height:46px;border-radius:10px 10px 0 0;cursor:pointer;white-space:nowrap}
+.tabs button[aria-selected=true]{background:var(--bg);color:var(--green-d);opacity:1}
+.wrap[hidden]{display:none}
+.zseg{grid-template-columns:1fr 1fr}
+.zprev{background:#fff;border-radius:4px;box-shadow:0 1px 2px rgba(0,0,0,.08),0 14px 40px rgba(0,40,15,.16);margin:0 auto;max-width:560px}
+.zprev canvas{display:block;width:100%;aspect-ratio:2/1}
+</style>
+<nav class="tabs" role="tablist">
+  <button type="button" role="tab" id="tb-placas" aria-selected="true" aria-controls="tabPlacas">Placas de volume (A4)</button>
+  <button type="button" role="tab" id="tb-zebra" aria-selected="false" aria-controls="tabZebra">Etiqueta Zebra 100×50</button>
+</nav>
 
 <style>
 .wrap{display:grid;grid-template-columns:minmax(300px,380px) minmax(0,1fr);gap:24px;padding:24px max(4vw,16px);max-width:1400px;margin:0 auto;align-items:start}
@@ -84,7 +97,7 @@ summary{cursor:pointer;color:var(--muted);padding:6px 0}
 .newbox[hidden]{display:none}
 .newbox label{display:block;font-size:13px;font-weight:600;color:var(--muted);margin-bottom:6px}
 </style>
-<main class="wrap">
+<main class="wrap" id="tabPlacas" role="tabpanel">
   <section class="card" aria-label="Dados da placa">
     <div class="f">
       <label for="loc">Localidade</label>
@@ -164,6 +177,31 @@ summary{cursor:pointer;color:var(--muted);padding:6px 0}
     </div>
     <div id="sheet" class="sheet"><canvas id="cv"></canvas></div>
     <p class="tip">Na janela de impressão: papel A4, escala 100% / “tamanho real”. Na folha padrão, corte na linha tracejada.</p>
+  </section>
+</main>
+
+<main class="wrap" id="tabZebra" role="tabpanel" hidden>
+  <section class="card" aria-label="Dados da etiqueta">
+    <div class="f">
+      <span class="lbl">Modelo</span>
+      <div class="seg zseg" id="zmod">
+        <button type="button" data-v="1" aria-pressed="true">Modelo 1<small>Material sem rotatividade</small></button>
+        <button type="button" data-v="2" aria-pressed="false">Modelo 2<small>Só quantidade</small></button>
+      </div>
+    </div>
+    <div class="f"><label for="zqtd">Quantidade</label><input id="zqtd" class="in" maxlength="30" placeholder="Ex.: 12 UN"></div>
+    <div class="f"><label for="zconf">Quem conferiu</label><input id="zconf" class="in" maxlength="40" placeholder="Nome de quem conferiu"></div>
+    <div class="row">
+      <div class="f"><span class="lbl">Data (hoje)</span><div class="in" id="zdt" style="display:flex;align-items:center;font-weight:600"></div></div>
+      <div class="f"><label for="zcop">Nº de etiquetas</label><input id="zcop" class="in" type="number" min="1" max="300" value="1"></div>
+    </div>
+    <button id="zgo" class="go" type="button">Imprimir etiquetas<small id="zgoSub"></small></button>
+    <div id="zmsg" class="msg" role="status"></div>
+  </section>
+  <section class="prev" aria-label="Prévia da etiqueta">
+    <div class="ph"><h2>Prévia · etiqueta 100 × 50 mm</h2></div>
+    <div class="zprev"><canvas id="cvz"></canvas></div>
+    <p class="tip">Na impressão, escolha a impressora Zebra com papel 100 × 50 mm, escala 100% / “tamanho real” e margens nenhuma.</p>
   </section>
 </main>
 
@@ -760,7 +798,7 @@ const pageDims=d=>[297,210];
 /* ---------- prévia ---------- */
 const cv=$('cv'), ctx=cv.getContext('2d');
 const FONT=s=>`700 ${s}px Helvetica, Arial, sans-serif`;
-function canvasP(sc){return{
+function canvasP(sc,ctx=cv.getContext('2d')){return{
   rect(x,y,w,h,o){if(o.fill){ctx.fillStyle=o.fill;ctx.fillRect(x*sc,y*sc,w*sc,h*sc)}if(o.stroke){ctx.strokeStyle=o.stroke;ctx.lineWidth=o.lw*sc;ctx.strokeRect(x*sc,y*sc,w*sc,h*sc)}},
   line(x1,y1,x2,y2){ctx.save();ctx.setLineDash([3*sc,2*sc]);ctx.strokeStyle='#888';ctx.lineWidth=.3*sc;ctx.beginPath();ctx.moveTo(x1*sc,y1*sc);ctx.lineTo(x2*sc,y2*sc);ctx.stroke();ctx.restore()},
   img(x,y,w,h){if(logoImg.complete&&logoImg.naturalWidth)ctx.drawImage(logoImg,x*sc,y*sc,w*sc,h*sc)},
@@ -789,26 +827,90 @@ async function makePdf(){
   const [pw,ph]=pageDims(d);
   const doc=new window.jspdf.jsPDF({orientation:'landscape',unit:'mm',format:'a4'});
   doc.setFont('helvetica','bold');
-  const P={
-    rect(x,y,w,h,o){doc.setLineDashPattern([],0);doc.setLineWidth(o.lw||.3);doc.setDrawColor(0);if(o.fill){doc.setFillColor(o.fill);doc.rect(x,y,w,h,'FD')}else doc.rect(x,y,w,h,'S')},
-    line(x1,y1,x2,y2){doc.setLineDashPattern([3,2],0);doc.setDrawColor(136);doc.setLineWidth(.3);doc.line(x1,y1,x2,y2);doc.setLineDashPattern([],0)},
-    img(x,y,w,h){doc.addImage(LOGO,'JPEG',x,y,w,h,'logo','FAST')},
-    w(t,pt){doc.setFontSize(pt);return doc.getTextWidth(t)},
-    text(t,x,y,pt,al){doc.setFontSize(pt);doc.setTextColor(0);doc.text(t,x,y,{align:al||'center'})}
-  };
+  const P=pdfP(doc);
   const pages=Math.ceil(d.vols.length/(d.big?1:2));
   for(let i=0;i<pages;i++){if(i)doc.addPage('a4','landscape');sheet(P,d,i)}
   const name0=`Placas_RM${d.rm.replace(/[^0-9A-Za-z]/g,'')}_${slug(d.loc)}${d.big?'_grande':''}.pdf`;
+  const n=d.vols.length+(d.side2?1:0);
+  printDoc(doc,say,`Enviado para impressão: ${n} placa${n>1?'s':''}.`);
+}
+function pdfP(doc){return{
+  rect(x,y,w,h,o){doc.setLineDashPattern([],0);doc.setLineWidth(o.lw||.3);doc.setDrawColor(0);if(o.fill){doc.setFillColor(o.fill);doc.rect(x,y,w,h,'FD')}else doc.rect(x,y,w,h,'S')},
+  line(x1,y1,x2,y2){doc.setLineDashPattern([3,2],0);doc.setDrawColor(136);doc.setLineWidth(.3);doc.line(x1,y1,x2,y2);doc.setLineDashPattern([],0)},
+  img(x,y,w,h){doc.addImage(LOGO,'JPEG',x,y,w,h,'logo','FAST')},
+  w(t,pt){doc.setFontSize(pt);return doc.getTextWidth(t)},
+  text(t,x,y,pt,al){doc.setFontSize(pt);doc.setTextColor(0);doc.text(t,x,y,{align:al||'center'})}
+}}
+function printDoc(doc,tell,done){
   const url=URL.createObjectURL(doc.output('blob'));
   let fr=document.getElementById('printFrame'); if(fr) fr.remove();
   fr=document.createElement('iframe'); fr.id='printFrame';
   fr.style.cssText='position:fixed;right:0;bottom:0;width:1px;height:1px;border:0;opacity:0';
-  let ok=false; const fb=setTimeout(()=>{if(!ok){window.open(url,'_blank');say('Abri o PDF em outra aba — use Ctrl+P para imprimir.')}},5000);
-  say('Preparando impressão…');
-  fr.onload=()=>{ok=true;clearTimeout(fb);setTimeout(()=>{try{fr.contentWindow.focus();fr.contentWindow.print();say(`Enviado para impressão: ${d.vols.length+(d.side2?1:0)} placa${d.vols.length+(d.side2?1:0)>1?'s':''}.`)}
-    catch(e){window.open(url,'_blank');say('Abri o PDF em outra aba — use Ctrl+P para imprimir.')}},300)};
+  let ok=false; const fb=setTimeout(()=>{if(!ok){window.open(url,'_blank');tell('Abri o PDF em outra aba — use Ctrl+P para imprimir.')}},5000);
+  tell('Preparando impressão…');
+  fr.onload=()=>{ok=true;clearTimeout(fb);setTimeout(()=>{try{fr.contentWindow.focus();fr.contentWindow.print();tell(done)}
+    catch(e){window.open(url,'_blank');tell('Abri o PDF em outra aba — use Ctrl+P para imprimir.')}},300)};
   fr.src=url; document.body.append(fr);
 }
+
+/* ---------- etiqueta Zebra 100x50 ---------- */
+const zst={mod:store.get('z_mod','1')};
+$('zconf').value=store.get('z_conf','');
+function zdata(){const date=hoje();$('zdt').textContent=date;
+  return {mod:zst.mod,qtd:clean($('zqtd').value),conf:clean($('zconf').value),date,cop:Math.max(1,Math.min(300,parseInt($('zcop').value)||1))}}
+function zlabel(P,d){
+  const m=1.5, W=100, H=50, x0=m+2, xr=W-m-2;
+  P.rect(m,m,W-2*m,H-2*m,{stroke:'#000',lw:.4});
+  const y0=m+1.8, lw=26, lh=lw*300/435;
+  P.img(x0,y0,lw,lh);
+  const rx=x0+lw+2.5, rw=xr-rx;
+  if(d.mod==='1'){
+    P.rect(rx,y0,rw,lh,{stroke:'#000',lw:.35});
+    boxText(P,'MATERIAL SEM ROTATIVIDADE',rx,y0,rw,lh,2);
+  }else{
+    P.text('QUANTIDADE',rx,y0+2.4,6.5,'left');
+    P.rect(rx,y0+3.4,rw,lh-3.4,{stroke:'#000',lw:.35});
+    if(d.qtd) boxText(P,d.qtd,rx,y0+3.4,rw,lh-3.4,2);
+  }
+  const rows=d.mod==='1'?[['QUANTIDADE',d.qtd,2],['CONFERIDO POR',d.conf,2],['DATA',d.date,1]]:[['CONFERIDO POR',d.conf,2],['DATA',d.date,1]];
+  const top=y0+lh+1.8, bottom=H-m-1.8, gap=1.2, rh=(bottom-top-gap*(rows.length-1))/rows.length, cw=25;
+  rows.forEach(([cap,val,ml],i)=>{
+    const y=top+i*(rh+gap);
+    P.text(cap+':',x0,y+rh/2+6.5*PT*CAP/2,6.5,'left');
+    P.rect(x0+cw,y,xr-x0-cw,rh,{stroke:'#000',lw:.35});
+    if(val) boxText(P,val,x0+cw,y,xr-x0-cw,rh,ml);
+  });
+}
+const cvz=$('cvz');
+function zdraw(){
+  const d=zdata(), wpx=cvz.clientWidth||520, dpr=devicePixelRatio||1;
+  cvz.width=Math.round(wpx*dpr); cvz.height=Math.round(wpx*dpr/2);
+  const c=cvz.getContext('2d'); c.fillStyle='#fff'; c.fillRect(0,0,cvz.width,cvz.height);
+  zlabel(canvasP(cvz.width/100,c),d);
+  $('zgoSub').textContent=`${d.cop} etiqueta${d.cop>1?'s':''} · modelo ${d.mod}`;
+  $('zgo').disabled=!d.qtd||!d.conf;
+}
+function zprint(){
+  const d=zdata(); if(!window.jspdf){zsay('Biblioteca de PDF ainda carregando, tente de novo.',true);return}
+  const doc=new window.jspdf.jsPDF({orientation:'landscape',unit:'mm',format:[100,50]});
+  doc.setFont('helvetica','bold'); const P=pdfP(doc);
+  for(let i=0;i<d.cop;i++){if(i)doc.addPage([100,50],'landscape');zlabel(P,d)}
+  printDoc(doc,zsay,`Enviado para impressão: ${d.cop} etiqueta${d.cop>1?'s':''}.`);
+}
+function zsay(t,warn){const m=$('zmsg');m.textContent=t;m.style.color=warn?'var(--red)':'var(--green-d)'}
+$('zmod').querySelectorAll('button').forEach(b=>{b.setAttribute('aria-pressed',b.dataset.v===zst.mod);b.onclick=()=>{zst.mod=b.dataset.v;store.set('z_mod',zst.mod);$('zmod').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));zdraw()}});
+['zqtd','zconf','zcop'].forEach(id=>$(id).addEventListener('input',()=>{if(id==='zconf')store.set('z_conf',$('zconf').value);zdraw()}));
+$('zgo').onclick=zprint;
+const roz=new ResizeObserver(()=>zdraw()); roz.observe(cvz);
+
+/* ---------- abas ---------- */
+function showTab(t){
+  const z=t==='zebra';
+  $('tabPlacas').hidden=z; $('tabZebra').hidden=!z;
+  $('tb-placas').setAttribute('aria-selected',!z); $('tb-zebra').setAttribute('aria-selected',z);
+  store.set('tab',t); if(z) zdraw(); else draw();
+}
+$('tb-placas').onclick=()=>showTab('placas'); $('tb-zebra').onclick=()=>showTab('zebra');
 
 /* ---------- eventos ---------- */
 $('newBtn').onclick=()=>{const b=$('newBox');b.hidden=!b.hidden;$('newBtn').setAttribute('aria-expanded',!b.hidden);if(!b.hidden){$('newLoc').value=clean(inp.value)&&!exists(inp.value)&&!/^\d+$/.test(clean(inp.value))?clean(inp.value):'';$('newCod').value=nextCod();$('newLoc').focus()}};
@@ -830,6 +932,7 @@ $('go').onclick=makePdf;
 const ro=new ResizeObserver(()=>draw()); ro.observe($('sheet').parentElement);
 
 {const c=store.get('pl_cache',[]),p=store.get('pl_extras',[]);extras=[...c,...p.filter(x=>!c.some(y=>y.id===x.id))]} renderSaved(); draw();
+showTab(store.get('tab','placas'));
 $('dbState').textContent='Conectando ao Firebase…';
 
 /* ---------- Firebase (lista de localidades compartilhada) ---------- */
