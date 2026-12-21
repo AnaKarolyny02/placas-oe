@@ -40,12 +40,14 @@ button,input,select{font:inherit;color:inherit}
 .tabs button{border:0;background:transparent;color:#fff;opacity:.8;font-weight:700;font-size:15px;padding:12px 16px;min-height:46px;border-radius:10px 10px 0 0;cursor:pointer;white-space:nowrap}
 .tabs button[aria-selected=true]{background:var(--bg);color:var(--green-d);opacity:1}
 .wrap[hidden]{display:none}
-.zseg{grid-template-columns:1fr 1fr}
+.zseg{grid-template-columns:repeat(3,minmax(0,1fr))}
+#zfields[hidden]{display:none}
 .zprev{background:#fff;border-radius:4px;box-shadow:0 1px 2px rgba(0,0,0,.08),0 14px 40px rgba(0,40,15,.16);margin:0 auto;max-width:560px}
 .zprev canvas{display:block;width:100%;aspect-ratio:2/1}
 </style>
 <nav class="tabs" role="tablist">
   <button type="button" role="tab" id="tb-placas" aria-selected="true" aria-controls="tabPlacas">Placas de volume (A4)</button>
+  <button type="button" role="tab" id="tb-fragil" aria-selected="false" aria-controls="tabFragil">Frágil (A4)</button>
   <button type="button" role="tab" id="tb-zebra" aria-selected="false" aria-controls="tabZebra">Etiqueta Zebra 90×45</button>
 </nav>
 
@@ -180,6 +182,33 @@ summary{cursor:pointer;color:var(--muted);padding:6px 0}
   </section>
 </main>
 
+<main class="wrap" id="tabFragil" role="tabpanel" hidden>
+  <section class="card" aria-label="Placa frágil">
+    <div class="f">
+      <span class="lbl">Tamanho</span>
+      <div class="seg" id="fsize">
+        <button type="button" data-v="n" aria-pressed="true">Padrão<small>2 por folha A4</small></button>
+        <button type="button" data-v="g" aria-pressed="false">Grande<small>1 por folha A4, deitada</small></button>
+      </div>
+    </div>
+    <div class="f">
+      <span class="lbl">Cor</span>
+      <div class="seg" id="fcor">
+        <button type="button" data-v="#000000" aria-pressed="true">Preto<small>qualquer impressora</small></button>
+        <button type="button" data-v="#d7261e" aria-pressed="false">Vermelho<small>impressora colorida</small></button>
+      </div>
+    </div>
+    <div class="f"><label for="fqtd">Nº de placas</label><input id="fqtd" class="in" type="number" min="1" max="200" value="2"></div>
+    <button id="fgo" class="go" type="button">Imprimir placas<small id="fgoSub"></small></button>
+    <div id="fmsg" class="msg" role="status"></div>
+  </section>
+  <section class="prev" aria-label="Prévia da placa frágil">
+    <div class="ph"><h2 id="fpvTitle">Prévia da folha</h2></div>
+    <div id="fsheet" class="sheet"><canvas id="cvf"></canvas></div>
+    <p class="tip">Na janela de impressão: papel A4, escala 100% / “tamanho real”. Na folha padrão, corte na linha tracejada.</p>
+  </section>
+</main>
+
 <main class="wrap" id="tabZebra" role="tabpanel" hidden>
   <section class="card" aria-label="Dados da etiqueta">
     <div class="f">
@@ -187,12 +216,15 @@ summary{cursor:pointer;color:var(--muted);padding:6px 0}
       <div class="seg zseg" id="zmod">
         <button type="button" data-v="1" aria-pressed="true">Modelo 1<small>Material sem rotatividade</small></button>
         <button type="button" data-v="2" aria-pressed="false">Modelo 2<small>Só quantidade</small></button>
+        <button type="button" data-v="3" aria-pressed="false">Modelo 3<small>Cuidado, frágil</small></button>
       </div>
     </div>
+    <div id="zfields">
     <div class="f"><label for="zqtd">Quantidade</label><input id="zqtd" class="in" maxlength="30" placeholder="Ex.: 12 UN"></div>
     <div class="f"><label for="zconf">Quem conferiu</label><input id="zconf" class="in" maxlength="40" placeholder="Nome de quem conferiu"></div>
+    </div>
     <div class="row">
-      <div class="f"><span class="lbl">Data (hoje)</span><div class="in" id="zdt" style="display:flex;align-items:center;font-weight:600"></div></div>
+      <div class="f" id="zdtf"><span class="lbl">Data (hoje)</span><div class="in" id="zdt" style="display:flex;align-items:center;font-weight:600"></div></div>
       <div class="f"><label for="zcop">Nº de etiquetas</label><input id="zcop" class="in" type="number" min="1" max="300" value="1"></div>
     </div>
     <button id="zgo" class="go" type="button">Imprimir etiquetas<small id="zgoSub"></small></button>
@@ -803,7 +835,9 @@ function canvasP(sc,ctx=cv.getContext('2d')){return{
   line(x1,y1,x2,y2){ctx.save();ctx.setLineDash([3*sc,2*sc]);ctx.strokeStyle='#888';ctx.lineWidth=.3*sc;ctx.beginPath();ctx.moveTo(x1*sc,y1*sc);ctx.lineTo(x2*sc,y2*sc);ctx.stroke();ctx.restore()},
   img(x,y,w,h){if(logoImg.complete&&logoImg.naturalWidth)ctx.drawImage(logoImg,x*sc,y*sc,w*sc,h*sc)},
   w(t,pt){ctx.font=FONT(pt*PT*sc);return ctx.measureText(t).width/sc},
-  text(t,x,y,pt,al){ctx.font=FONT(pt*PT*sc);ctx.fillStyle='#000';ctx.textAlign=al||'center';ctx.textBaseline='alphabetic';ctx.fillText(t,x*sc,y*sc)}
+  text(t,x,y,pt,al,col){ctx.font=FONT(pt*PT*sc);ctx.fillStyle=col||'#000';ctx.textAlign=al||'center';ctx.textBaseline='alphabetic';ctx.fillText(t,x*sc,y*sc)},
+  poly(pts,o){ctx.save();ctx.beginPath();pts.forEach((p,i)=>i?ctx.lineTo(p[0]*sc,p[1]*sc):ctx.moveTo(p[0]*sc,p[1]*sc));if(o.closed!==false)ctx.closePath();
+    if(o.fill){ctx.fillStyle=o.fill;ctx.fill()}if(o.stroke){ctx.strokeStyle=o.stroke;ctx.lineWidth=o.lw*sc;ctx.lineJoin='round';ctx.lineCap='round';ctx.stroke()}ctx.restore()}
 }}
 function draw(){
   const d=data(), per=d.big?1:2, pages=Math.max(1,Math.ceil(d.vols.length/per));
@@ -839,7 +873,10 @@ function pdfP(doc){return{
   line(x1,y1,x2,y2){doc.setLineDashPattern([3,2],0);doc.setDrawColor(136);doc.setLineWidth(.3);doc.line(x1,y1,x2,y2);doc.setLineDashPattern([],0)},
   img(x,y,w,h){doc.addImage(LOGO,'JPEG',x,y,w,h,'logo','FAST')},
   w(t,pt){doc.setFontSize(pt);return doc.getTextWidth(t)},
-  text(t,x,y,pt,al){doc.setFontSize(pt);doc.setTextColor(0);doc.text(t,x,y,{align:al||'center'})}
+  text(t,x,y,pt,al,col){doc.setFontSize(pt);doc.setTextColor(col||'#000000');doc.text(t,x,y,{align:al||'center'})},
+  poly(pts,o){const d=pts.slice(1).map((p,i)=>[p[0]-pts[i][0],p[1]-pts[i][1]]);doc.setLineDashPattern([],0);doc.setLineJoin('round');doc.setLineCap('round');
+    if(o.fill)doc.setFillColor(o.fill);if(o.stroke){doc.setDrawColor(o.stroke);doc.setLineWidth(o.lw)}
+    doc.lines(d,pts[0][0],pts[0][1],[1,1],o.fill&&o.stroke?'FD':o.fill?'F':'S',o.closed!==false);doc.setDrawColor(0)}
 }}
 function printDoc(doc,tell,done){
   const url=URL.createObjectURL(doc.output('blob'));
@@ -861,10 +898,12 @@ function zdata(){const date=hoje();$('zdt').textContent=date;
   return {mod:zst.mod,qtd:clean($('zqtd').value),conf:clean($('zconf').value),date,cop:Math.max(1,Math.min(300,parseInt($('zcop').value)||1))}}
 function zlabel(P,d){
   const m=1.5, W=ZW, H=ZH, x0=m+2, xr=W-m-2;
+  if(d.mod==='3'){fragile(P,m,m,W-2*m,H-2*m,'#000');return}
   P.rect(m,m,W-2*m,H-2*m,{stroke:'#000',lw:.4});
   const y0=m+1.6, lw=23.5, lh=lw*300/435;
   P.img(x0,y0,lw,lh);
   const rx=x0+lw+2.5, rw=xr-rx;
+  if(d.mod==='3') return;
   if(d.mod==='1'){
     P.rect(rx,y0,rw,lh,{stroke:'#000',lw:.35});
     boxText(P,'MATERIAL SEM ROTATIVIDADE',rx,y0,rw,lh,2);
@@ -889,7 +928,8 @@ function zdraw(){
   const c=cvz.getContext('2d'); c.fillStyle='#fff'; c.fillRect(0,0,cvz.width,cvz.height);
   zlabel(canvasP(cvz.width/ZW,c),d);
   $('zgoSub').textContent=`${d.cop} etiqueta${d.cop>1?'s':''} · modelo ${d.mod}`;
-  $('zgo').disabled=!d.qtd||!d.conf;
+  $('zfields').hidden=d.mod==='3'; $('zdtf').style.visibility=d.mod==='3'?'hidden':'';
+  $('zgo').disabled=d.mod!=='3'&&(!d.qtd||!d.conf);
 }
 function zprint(){
   const d=zdata(); if(!window.jspdf){zsay('Biblioteca de PDF ainda carregando, tente de novo.',true);return}
@@ -905,13 +945,87 @@ $('zgo').onclick=zprint;
 const roz=new ResizeObserver(()=>zdraw()); roz.observe(cvz);
 
 /* ---------- abas ---------- */
-function showTab(t){
-  const z=t==='zebra';
-  $('tabPlacas').hidden=z; $('tabZebra').hidden=!z;
-  $('tb-placas').setAttribute('aria-selected',!z); $('tb-zebra').setAttribute('aria-selected',z);
-  store.set('tab',t); if(z) zdraw(); else draw();
+/* ---------- placa CUIDADO, FRÁGIL (símbolo da taça quebrada) ---------- */
+function glass(P,x,y,w,h,col){
+  const gh=Math.min(h,w/0.62), gw=gh*0.62, gx=x+(w-gw)/2, gy=y+(h-gh)/2, X=u=>gx+u*gw, Y=v=>gy+v*gh;
+  const R=[],L=[];
+  for(let i=0;i<=24;i++){const t=i/24, v=0.5*t, hw=0.06+0.40*Math.sqrt(Math.max(0,1-t**2.4));R.push([X(0.5+hw),Y(v)]);L.unshift([X(0.5-hw),Y(v)])}
+  const pts=[...R,[X(0.56),Y(0.5)],[X(0.56),Y(0.83)],[X(0.68),Y(0.88)],[X(0.8),Y(0.92)],[X(0.8),Y(1)],[X(0.2),Y(1)],[X(0.2),Y(0.92)],[X(0.32),Y(0.88)],[X(0.44),Y(0.83)],[X(0.44),Y(0.5)],...L];
+  P.poly(pts,{fill:col});
+  const lw=gw*0.055;
+  P.poly([[X(0.40),Y(-0.01)],[X(0.55),Y(0.1)],[X(0.42),Y(0.2)],[X(0.6),Y(0.31)],[X(0.5),Y(0.43)]],{stroke:'#ffffff',lw,closed:false});
+  P.poly([[X(0.42),Y(0.2)],[X(0.27),Y(0.25)]],{stroke:'#ffffff',lw:lw*0.8,closed:false});
 }
-$('tb-placas').onclick=()=>showTab('placas'); $('tb-zebra').onclick=()=>showTab('zebra');
+function stackText(P,items,cx,maxW,top,col){ // items: {t,cap} -> desenha e devolve altura
+  let y=top; items.forEach(it=>{const s=fit(P,it.t,maxW,it.cap/(PT*CAP)); const c=s*PT*CAP; P.text(it.t,cx,y+c,s,'center',col); y+=c+it.gap}); return y-top;
+}
+function fragile(P,x,y,w,h,col){
+  const mn=Math.min(w,h);
+  P.rect(x,y,w,h,{stroke:col,lw:Math.max(.5,mn*0.012)});
+  const ib=mn*0.025; P.rect(x+ib,y+ib,w-2*ib,h-2*ib,{stroke:col,lw:Math.max(.3,mn*0.005)});
+  const pad=mn*0.07;
+  if(w>h*1.2){ // deitada: taça à esquerda, textos à direita
+    const ah=h-2*pad, gw=ah*0.62;
+    glass(P,x+pad*1.3,y+pad+ah*0.06,gw,ah*0.88,col);
+    const rx=x+pad*1.3+gw+pad*1.2, rw=x+w-pad-rx, cx=rx+rw/2;
+    const lh=ah*0.2, lw=lh*435/300; P.img(cx-lw/2,y+pad,lw,lh);
+    const items=[{t:'CUIDADO',cap:ah*0.15},{t:'FRÁGIL',cap:ah*0.24},{t:'MANUSEAR COM CUIDADO',cap:ah*0.06}];
+    const capsH=items.reduce((a,it)=>a+Math.min(it.cap,fit(P,it.t,rw,it.cap/(PT*CAP))*PT*CAP),0);
+    const free=ah-lh-capsH, g=free/4; items[0].gap=g; items[1].gap=g*1.4; items[2].gap=0;
+    stackText(P,items,cx,rw,y+pad+lh+g*0.9,col);
+  }else{ // em pé
+    const lw=w*0.26, lh=lw*300/435; P.img(x+pad,y+pad*0.8,lw,lh);
+    const top=y+pad*0.8+lh+pad*0.4, ah=y+h-pad-top, cx=x+w/2, mw=w-2*pad;
+    const cap1=Math.min(ah*0.11,fit(P,'CUIDADO',mw,ah*0.11/(PT*CAP))*PT*CAP);
+    const cap2=Math.min(ah*0.15,fit(P,'FRÁGIL',mw,ah*0.15/(PT*CAP))*PT*CAP);
+    const cap3=Math.min(ah*0.035,fit(P,'MANUSEAR COM CUIDADO',mw,ah*0.035/(PT*CAP))*PT*CAP);
+    const gH=ah*0.45, g=(ah-cap1-cap2-cap3-gH)/4;
+    stackText(P,[{t:'CUIDADO',cap:cap1,gap:0}],cx,mw,top+g*0.6,col);
+    glass(P,x+pad,top+g*0.6+cap1+g,mw,gH,col);
+    stackText(P,[{t:'FRÁGIL',cap:cap2,gap:g*1.1},{t:'MANUSEAR COM CUIDADO',cap:cap3,gap:0}],cx,mw,top+g*0.6+cap1+g+gH+g*1.2,col);
+  }
+}
+const fst={size:store.get('f_size','n'),cor:store.get('f_cor','#000000')};
+function fdata(){return{big:fst.size==='g',cor:fst.cor,n:Math.max(1,Math.min(200,parseInt($('fqtd').value)||1))}}
+function fsheet(P,d,pi){
+  const m=6;
+  if(d.big){fragile(P,m,m,297-2*m,210-2*m,d.cor);return}
+  const cw=297/2, cnt=Math.min(2,d.n-pi*2);
+  for(let i=0;i<cnt;i++) fragile(P,i*cw+m,m,cw-2*m,210-2*m,d.cor);
+  if(cnt>1) P.line(cw,3,cw,207);
+}
+const cvf=$('cvf');
+function fdraw(){
+  const d=fdata(), box=$('fsheet'), avail=box.parentElement.clientWidth, maxH=Math.max(320,innerHeight-170);
+  const cssW=Math.min(avail,maxH*297/210); box.style.width=cssW+'px'; box.style.height=cssW*210/297+'px';
+  const dpr=devicePixelRatio||1; cvf.width=Math.round(cssW*dpr); cvf.height=Math.round(cssW*210/297*dpr);
+  const c=cvf.getContext('2d'); c.fillStyle='#fff'; c.fillRect(0,0,cvf.width,cvf.height);
+  fsheet(canvasP(cvf.width/297,c),d,0);
+  const pages=d.big?d.n:Math.ceil(d.n/2);
+  $('fpvTitle').textContent=d.big?'Prévia · placa grande':'Prévia · 2 placas por folha';
+  $('fgoSub').textContent=`${d.n} placa${d.n>1?'s':''} · ${pages} folha${pages>1?'s':''}`;
+}
+function fprint(){
+  const d=fdata(); if(!window.jspdf){fsay('Biblioteca de PDF ainda carregando, tente de novo.',true);return}
+  const doc=new window.jspdf.jsPDF({orientation:'landscape',unit:'mm',format:'a4'}); doc.setFont('helvetica','bold'); const P=pdfP(doc);
+  const pages=d.big?d.n:Math.ceil(d.n/2);
+  for(let i=0;i<pages;i++){if(i)doc.addPage('a4','landscape');fsheet(P,d,i)}
+  printDoc(doc,fsay,`Enviado para impressão: ${d.n} placa${d.n>1?'s':''}.`);
+}
+function fsay(t,warn){const m=$('fmsg');m.textContent=t;m.style.color=warn?'var(--red)':'var(--green-d)'}
+[['fsize','size','f_size'],['fcor','cor','f_cor']].forEach(([id,k,sk])=>$(id).querySelectorAll('button').forEach(b=>{b.setAttribute('aria-pressed',b.dataset.v===fst[k]);b.onclick=()=>{fst[k]=b.dataset.v;store.set(sk,fst[k]);$(id).querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));fdraw()}}));
+$('fqtd').addEventListener('input',fdraw);
+$('fgo').onclick=fprint;
+const rof=new ResizeObserver(()=>{if(!$('tabFragil').hidden)fdraw()}); rof.observe($('fsheet').parentElement);
+
+/* ---------- abas ---------- */
+const TABS={placas:['tabPlacas','tb-placas',()=>draw()],fragil:['tabFragil','tb-fragil',()=>fdraw()],zebra:['tabZebra','tb-zebra',()=>zdraw()]};
+function showTab(t){
+  if(!TABS[t]) t='placas';
+  for(const [k,[p,b]] of Object.entries(TABS)){$(p).hidden=k!==t;$(b).setAttribute('aria-selected',k===t)}
+  store.set('tab',t); TABS[t][2]();
+}
+for(const k of Object.keys(TABS)) $(TABS[k][1]).onclick=()=>showTab(k);
 
 /* ---------- eventos ---------- */
 $('newBtn').onclick=()=>{const b=$('newBox');b.hidden=!b.hidden;$('newBtn').setAttribute('aria-expanded',!b.hidden);if(!b.hidden){$('newLoc').value=clean(inp.value)&&!exists(inp.value)&&!/^\d+$/.test(clean(inp.value))?clean(inp.value):'';$('newCod').value=nextCod();$('newLoc').focus()}};
