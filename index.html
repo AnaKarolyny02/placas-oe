@@ -16,7 +16,7 @@
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Archivo",system-ui,sans-serif;overflow-x:clip}
 h1,h2{margin:0;line-height:1.1}
-button,input,select{font:inherit;color:inherit}
+button,input,select,textarea{font:inherit;color:inherit}
 :focus-visible{outline:3px solid color-mix(in srgb,var(--green) 60%,transparent);outline-offset:2px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
@@ -40,7 +40,9 @@ button,input,select{font:inherit;color:inherit}
 .tabs button{border:0;background:transparent;color:#fff;opacity:.8;font-weight:700;font-size:15px;padding:12px 16px;min-height:46px;border-radius:10px 10px 0 0;cursor:pointer;white-space:nowrap}
 .tabs button[aria-selected=true]{background:var(--bg);color:var(--green-d);opacity:1}
 .wrap[hidden]{display:none}
-.zseg{grid-template-columns:repeat(3,minmax(0,1fr))}
+.zseg{grid-template-columns:repeat(2,minmax(0,1fr))}
+#zfreef[hidden]{display:none}
+.zta{height:auto;min-height:110px;padding:10px 12px;resize:vertical;line-height:1.35;text-transform:uppercase}
 #zfields[hidden]{display:none}
 .zprev{background:#fff;border-radius:4px;box-shadow:0 1px 2px rgba(0,0,0,.08),0 14px 40px rgba(0,40,15,.16);margin:0 auto;max-width:560px}
 .zprev canvas{display:block;width:100%;aspect-ratio:2/1}
@@ -217,8 +219,12 @@ summary{cursor:pointer;color:var(--muted);padding:6px 0}
         <button type="button" data-v="1" aria-pressed="true">Modelo 1<small>Material sem rotatividade</small></button>
         <button type="button" data-v="2" aria-pressed="false">Modelo 2<small>Só quantidade</small></button>
         <button type="button" data-v="3" aria-pressed="false">Modelo 3<small>Cuidado, frágil</small></button>
+        <button type="button" data-v="4" aria-pressed="false">Modelo 4<small>Texto livre</small></button>
       </div>
     </div>
+    <div class="f" id="zfreef" hidden><label for="zfree">Texto da etiqueta</label>
+      <textarea id="zfree" class="in zta" maxlength="160" placeholder="Escreva o que quiser. Use Enter para quebrar a linha."></textarea>
+      <div class="hint">Até 5 linhas. A letra se ajusta para caber.</div></div>
     <div id="zfields">
     <div class="f"><label for="zqtd">Quantidade</label><input id="zqtd" class="in" maxlength="30" placeholder="Ex.: 12 UN"></div>
     <div class="f"><label for="zconf">Quem conferiu</label><input id="zconf" class="in" maxlength="40" placeholder="Nome de quem conferiu"></div>
@@ -817,6 +823,15 @@ function boxText(P,v,bx,by,bw,bh,maxL){
   const first=by+bh/2-((n-1)*lh+capH)/2+capH;
   best.lines.forEach((l,i)=>P.text(l,bx+bw/2,first+i*lh,best.s));
 }
+// texto livre: respeita as quebras de linha digitadas; sem quebra, divide sozinho em até 4 linhas
+function freeText(P,v,bx,by,bw,bh){
+  const lines=v.split('\n').map(l=>l.trim()).filter(Boolean).slice(0,5);
+  if(lines.length<=1){boxText(P,lines[0]||'',bx,by,bw,bh,4);return}
+  const n=lines.length, maxW=bw*0.9, hCap=bh*0.8/(PT*(CAP+(n-1)*1.15));
+  const s=Math.min(hCap,bh*1.6,...lines.map(l=>fit(P,l,maxW,bh*1.6)));
+  const lh=s*PT*1.15, capH=s*PT*CAP, first=by+bh/2-((n-1)*lh+capH)/2+capH;
+  lines.forEach((l,i)=>P.text(l,bx+bw/2,first+i*lh,s));
+}
 function sheet(P,d,pi){
   const per=d.big?1:2, vs=d.vols.slice(pi*per,pi*per+per), m=6;
   if(d.big){ label(P,m,m,297-2*m,210-2*m,d,vs[0]); return }
@@ -895,10 +910,17 @@ const ZW=90, ZH=45;
 const zst={mod:store.get('z_mod','1')};
 $('zconf').value=store.get('z_conf','');
 function zdata(){const date=hoje();$('zdt').textContent=date;
-  return {mod:zst.mod,qtd:clean($('zqtd').value),conf:clean($('zconf').value),date,cop:Math.max(1,Math.min(300,parseInt($('zcop').value)||1))}}
+  return {free:String($('zfree').value||'').toUpperCase().replace(/[ \t]+/g,' ').trim(),mod:zst.mod,qtd:clean($('zqtd').value),conf:clean($('zconf').value),date,cop:Math.max(1,Math.min(300,parseInt($('zcop').value)||1))}}
 function zlabel(P,d){
   const m=1.5, W=ZW, H=ZH, x0=m+2, xr=W-m-2;
   if(d.mod==='3'){fragile(P,m,m,W-2*m,H-2*m,'#000');return}
+  if(d.mod==='4'){
+    P.rect(m,m,W-2*m,H-2*m,{stroke:'#000',lw:.4});
+    const lw=21, lh=lw*300/435, ly=(H-lh)/2; P.img(x0,ly,lw,lh);
+    const bx=x0+lw+2.5, by=m+2, bw=xr-bx, bh=H-2*m-4;
+    P.rect(bx,by,bw,bh,{stroke:'#000',lw:.35});
+    if(d.free) freeText(P,d.free,bx,by,bw,bh);
+    return}
   P.rect(m,m,W-2*m,H-2*m,{stroke:'#000',lw:.4});
   const y0=m+1.6, lw=23.5, lh=lw*300/435;
   P.img(x0,y0,lw,lh);
@@ -928,8 +950,9 @@ function zdraw(){
   const c=cvz.getContext('2d'); c.fillStyle='#fff'; c.fillRect(0,0,cvz.width,cvz.height);
   zlabel(canvasP(cvz.width/ZW,c),d);
   $('zgoSub').textContent=`${d.cop} etiqueta${d.cop>1?'s':''} · modelo ${d.mod}`;
-  $('zfields').hidden=d.mod==='3'; $('zdtf').style.visibility=d.mod==='3'?'hidden':'';
-  $('zgo').disabled=d.mod!=='3'&&(!d.qtd||!d.conf);
+  const fx=d.mod==='3'||d.mod==='4';
+  $('zfields').hidden=fx; $('zdtf').style.visibility=fx?'hidden':''; $('zfreef').hidden=d.mod!=='4';
+  $('zgo').disabled=d.mod==='4'?!d.free:(d.mod!=='3'&&(!d.qtd||!d.conf));
 }
 function zprint(){
   const d=zdata(); if(!window.jspdf){zsay('Biblioteca de PDF ainda carregando, tente de novo.',true);return}
@@ -940,7 +963,7 @@ function zprint(){
 }
 function zsay(t,warn){const m=$('zmsg');m.textContent=t;m.style.color=warn?'var(--red)':'var(--green-d)'}
 $('zmod').querySelectorAll('button').forEach(b=>{b.setAttribute('aria-pressed',b.dataset.v===zst.mod);b.onclick=()=>{zst.mod=b.dataset.v;store.set('z_mod',zst.mod);$('zmod').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));zdraw()}});
-['zqtd','zconf','zcop'].forEach(id=>$(id).addEventListener('input',()=>{if(id==='zconf')store.set('z_conf',$('zconf').value);zdraw()}));
+['zqtd','zconf','zcop','zfree'].forEach(id=>$(id).addEventListener('input',()=>{if(id==='zconf')store.set('z_conf',$('zconf').value);zdraw()}));
 $('zgo').onclick=zprint;
 const roz=new ResizeObserver(()=>zdraw()); roz.observe(cvz);
 
